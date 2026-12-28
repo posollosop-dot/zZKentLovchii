@@ -578,6 +578,14 @@
       field('Название билетного оператора (для текстов)', 'st-op', s.ticketOperatorName, { full: true }) +
       field('URL мерча', 'st-merch', s.merchUrl, { full: true }) +
       '</div>' +
+      '<div class="h-sec">Тексты разделов (пусто — стандартный текст)</div><div class="f-grid">' +
+      field('Соцсети — строка под ссылками', 'st-t-socials', (s.texts || {}).socialsNote, { ta: true, full: true }) +
+      field('Пресса — первый абзац', 'st-t-press', (s.texts || {}).pressLead, { ta: true, full: true }) +
+      field('Подписка — первый абзац', 'st-t-subscribe', (s.texts || {}).subscribeLead, { ta: true, full: true }) +
+      field('Помощь покупателям — первый абзац', 'st-t-help', (s.texts || {}).helpLead, { ta: true, full: true }) +
+      field('Мерч — текст', 'st-t-merch', (s.texts || {}).merchText, { ta: true, full: true }) +
+      field('FAQ — каждая строка: Вопрос | Ответ', 'st-t-faq', (s.texts || {}).faq, { ta: true, full: true, hint: 'Пусто — стандартные вопросы о билетах' }) +
+      '</div>' +
       '<div class="h-sec">Пресс-материалы (по одной ссылке на строку: Название | URL)</div>' +
       '<div class="f-field"><textarea class="f-textarea" id="st-press">' + esc((s.pressLinks || []).map(x => x.title + ' | ' + x.url).join('\n')) + '</textarea></div>' +
       '<div style="margin-top:16px"><button class="btn primary" type="submit">Сохранить настройки</button></div>' +
@@ -599,6 +607,7 @@
             platforms: { yandex: v('#st-pl-y'), vkMusic: v('#st-pl-vk'), apple: v('#st-pl-ap'), spotify: v('#st-pl-sp'), youtubeMusic: v('#st-pl-ytm') },
             contacts: { bookingEmail: v('#st-c-be'), bookingPhone: v('#st-c-bp'), pressEmail: v('#st-c-pe'), supportEmail: v('#st-c-se'), supportPhone: v('#st-c-sp') },
             ticketOperatorName: v('#st-op'), merchUrl: v('#st-merch'), pressLinks,
+            texts: { socialsNote: v('#st-t-socials'), pressLead: v('#st-t-press'), subscribeLead: v('#st-t-subscribe'), helpLead: v('#st-t-help'), merchText: v('#st-t-merch'), faq: v('#st-t-faq') },
           },
         });
         RR.toast('Настройки сохранены');

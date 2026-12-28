@@ -664,7 +664,7 @@
     const body =
       '<div class="h-sec">Официальные страницы</div>' + (socialRows() || '<p class="muted">Ссылки скоро появятся.</p>') +
       (plats ? '<div class="h-sec">Музыка на платформах</div>' + plats : '') +
-      '<p class="muted small" style="margin-top:14px">Подписывайтесь — здесь выходят анонсы концертов, клипы и всё новое первым.</p>';
+      '<p class="muted small" style="margin-top:14px">' + esc((st.settings.texts || {}).socialsNote || 'Подписывайтесь — здесь выходят анонсы концертов, клипы и всё новое первым.') + '</p>';
     RR.Modal.open({ id: 'socials', seg: 'socials', tier: 'medium', title: 'Соцсети', content: body });
   }
 
@@ -760,7 +760,7 @@
     const set = st.settings;
     const links = (set.pressLinks || []).filter(x => x.url);
     const body =
-      '<p class="lead">Материалы для прессы и организаторов: фото, логотип, райдер и описание артиста. Файлы ниже — официальные, для публикаций и программ.</p>' +
+      '<p class="lead">' + esc((set.texts || {}).pressLead || 'Материалы для прессы и организаторов: фото, логотип, райдер и описание артиста. Файлы ниже — официальные, для публикаций и программ.') + '</p>' +
       (links.length
         ? '<div class="h-sec">Файлы</div>' + links.map(x => '<a class="contact-row" href="' + esc(x.url) + '" target="_blank" rel="noopener"><span><b>' + esc(x.title || 'Материал') + '</b></span><span class="social-go">Открыть →</span></a>').join('')
         : '<div class="empty"><p class="empty-title">Материалы скоро</p><p>Пресс-кит появится здесь в ближайшее время.</p></div>') +
@@ -773,13 +773,14 @@
 
   /* ================= ПОДПИСКА ================= */
   function openSubscribe() {
+    const st = S();
     const foot = document.createElement('div');
     foot.innerHTML = '<button class="btn primary" id="sub-send">Подписаться</button>';
     const win = RR.Modal.open({
       id: 'subscribe', seg: 'subscribe', tier: 'compact', title: 'Подписка на даты', footer: foot,
       content:
         '<div class="f-error" id="sub-err"></div>' +
-        '<p class="lead" style="margin-top:0">Сообщим, когда появятся новые концерты и стартует продажа билетов.</p>' +
+        '<p class="lead" style="margin-top:0">' + esc(((st && st.settings.texts) || {}).subscribeLead || 'Сообщим, когда появятся новые концерты и стартует продажа билетов.') + '</p>' +
         '<div class="f-grid" style="grid-template-columns:1fr">' +
         '<div class="f-field"><label class="f-label" for="sub-contact">Телефон или e-mail *</label><input class="f-input" id="sub-contact" placeholder="+7 ___ ___-__-__ или you@mail.ru"></div>' +
         '<div class="f-field"><label class="f-label" for="sub-city">Ваш город (необязательно)</label><input class="f-input" id="sub-city" placeholder="Чтобы писать только о вашем городе"></div>' +
@@ -823,7 +824,9 @@
     }));
   }
   function openFaq() {
-    const items = [
+    const stF = S();
+    const customFaq = (((stF && stF.settings.texts) || {}).faq || '').split(/\n+/).map(l => l.split('|').map(x => x.trim())).filter(x => x.length >= 2 && x[0] && x[1]);
+    const items = customFaq.length ? customFaq.map(([q, a]) => [q, esc(a)]) : [
       ['Как купить билет?', 'Откройте «Концерты», выберите город и мероприятие, затем «Купить билет» — откроется официальная страница продаж, либо оформите заявку кнопкой «Купить здесь» и завершите оплату у оператора.'],
       ['Этот сайт принимает оплату?', 'Нет. Сайт артиста не принимает платежи и не продаёт билеты сам — оплата проходит у официального билетного оператора. Мы только помогаем перейти к нужному мероприятию.'],
       ['Как вернуть или обменять билет?', 'Возврат и обмен выполняет билетный оператор по своим правилам и правилам площадки. Сохраняйте чек и номер заказа — они понадобятся для обращения.'],
@@ -839,7 +842,7 @@
     const st = S();
     const c = st.settings.contacts || {};
     const body =
-      '<p class="lead">Поможем разобраться с покупкой. Учтите: оплата, возврат и электронные билеты находятся у билетного оператора выбранного концерта — для вопросов по заказу нужен его номер заказа.</p>' +
+      '<p class="lead">' + esc((st.settings.texts || {}).helpLead || 'Поможем разобраться с покупкой. Учтите: оплата, возврат и электронные билеты находятся у билетного оператора выбранного концерта — для вопросов по заказу нужен его номер заказа.') + '</p>' +
       '<div class="h-sec">Пошагово</div>' +
       '<p class="lead">1. Откройте «Концерты» и выберите мероприятие.<br>2. Нажмите «Купить билет» (страница оператора) или «Купить здесь» (заявка на сайте).<br>3. Завершите оплату у оператора и сохранитеconfirmation — электронный билет придёт от оператора.</p>' +
       '<div class="h-sec">Связаться</div>' +
@@ -857,8 +860,8 @@
     const st = S();
     const url = st.settings.merchUrl;
     const body = url
-      ? '<div class="empty"><p class="empty-title">Мерч</p><p>Официальный мерч артиста — на отдельной площадке.</p><a class="btn primary" href="' + esc(url) + '" target="_blank" rel="noopener">Перейти в магазин</a></div>'
-      : '<div class="empty"><p class="empty-title">Мерч скоро</p><p>Официальный мерч появится здесь. Подпишитесь на новости, чтобы не пропустить запуск.</p><button class="btn primary" data-goto="subscribe">Подписаться</button></div>';
+      ? '<div class="empty"><p class="empty-title">Мерч</p><p>' + esc((st.settings.texts || {}).merchText || 'Официальный мерч артиста — на отдельной площадке.') + '</p><a class="btn primary" href="' + esc(url) + '" target="_blank" rel="noopener">Перейти в магазин</a></div>'
+      : '<div class="empty"><p class="empty-title">Мерч скоро</p><p>' + esc((st.settings.texts || {}).merchText || 'Официальный мерч появится здесь. Подпишитесь на новости, чтобы не пропустить запуск.') + '</p><button class="btn primary" data-goto="subscribe">Подписаться</button></div>';
     const win = RR.Modal.open({ id: 'merch', seg: 'merch', tier: 'medium', title: 'Мерч', content: body });
     wireGotoIn(win);
   }

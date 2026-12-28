@@ -36,7 +36,7 @@ function seedState() {
       artistLatin: 'LOVCHII',
       tagline: 'Рэп. Сцена. Живой звук.',
       heroPhoto: '/assets/img/spb-vest.jpg',
-      aboutText: 'ЛОВЧИЙ — рэп-артист из Санкт-Петербурга.\n\nОфициальные площадки: Instagram и ВКонтакте — ссылки ниже. Свежий релиз «YAMAGUCHII» уже доступен на сайте в разделе «Музыка».\n\nПо вопросам концертов, фестивалей и сотрудничества — форма «Сотрудничество».',
+      aboutText: 'ЛОВЧИЙ — рэп-артист из андерграунда.\n\nОфициальные площадки: Instagram и ВКонтакте — ссылки ниже. Свежий релиз «YAMAGUCHII» уже доступен на сайте в разделе «Музыка».\n\nПо вопросам концертов, фестивалей и сотрудничества — форма «Сотрудничество».',
       socials: {
         instagram: 'https://www.instagram.com/ilovchii/',
         vk: 'https://vk.ru/zzkent',
@@ -47,6 +47,7 @@ function seedState() {
         bookingEmail: '', bookingPhone: '', pressEmail: '', supportEmail: '', supportPhone: '',
       },
       merchUrl: '',
+      texts: { socialsNote: '', pressLead: '', subscribeLead: '', helpLead: '', merchText: '', faq: '' },
       pressLinks: [], // {title,url}
       ticketOperatorName: 'билетного оператора',
     },
@@ -225,7 +226,7 @@ function publicSite() {
       artistName: st.artistName, artistLatin: st.artistLatin, tagline: st.tagline,
       heroPhoto: st.heroPhoto || '', aboutText: st.aboutText || '',
       socials: st.socials || {}, platforms: st.platforms || {},
-      contacts: st.contacts || {}, merchUrl: st.merchUrl || '',
+      contacts: st.contacts || {}, merchUrl: st.merchUrl || '', texts: st.texts || {},
       pressLinks: cleanArr(st.pressLinks), ticketOperatorName: st.ticketOperatorName || 'билетного оператора',
     },
     concerts: state.concerts,
@@ -434,15 +435,24 @@ async function api(req, res, url) {
       const cur = state.settings;
       cur.artistName = cleanStr(s.artistName, 120) || cur.artistName;
       cur.artistLatin = cleanStr(s.artistLatin, 120) || cur.artistLatin;
-      cur.tagline = cleanStr(s.tagline, 300);
-      cur.heroPhoto = cleanStr(s.heroPhoto, 600);
-      cur.aboutText = cleanStr(s.aboutText, 20000);
-      cur.socials = { instagram: cleanStr(s.socials?.instagram, 400), vk: cleanStr(s.socials?.vk, 400), telegram: cleanStr(s.socials?.telegram, 400), youtube: cleanStr(s.socials?.youtube, 400), tiktok: cleanStr(s.socials?.tiktok, 400) };
-      cur.platforms = { yandex: cleanStr(s.platforms?.yandex, 400), vkMusic: cleanStr(s.platforms?.vkMusic, 400), apple: cleanStr(s.platforms?.apple, 400), spotify: cleanStr(s.platforms?.spotify, 400), youtubeMusic: cleanStr(s.platforms?.youtubeMusic, 400) };
-      cur.contacts = { bookingEmail: cleanStr(s.contacts?.bookingEmail, 250), bookingPhone: cleanStr(s.contacts?.bookingPhone, 250), pressEmail: cleanStr(s.contacts?.pressEmail, 250), supportEmail: cleanStr(s.contacts?.supportEmail, 250), supportPhone: cleanStr(s.contacts?.supportPhone, 250) };
-      cur.merchUrl = cleanStr(s.merchUrl, 600);
-      cur.ticketOperatorName = cleanStr(s.ticketOperatorName, 200) || 'билетного оператора';
-      cur.pressLinks = cleanArr(s.pressLinks).map(x => ({ title: cleanStr(x.title, 200), url: cleanStr(x.url, 600) })).filter(x => x.url);
+      const has = k => Object.prototype.hasOwnProperty.call(s, k);
+      if (has('tagline')) cur.tagline = cleanStr(s.tagline, 300);
+      if (has('heroPhoto')) cur.heroPhoto = cleanStr(s.heroPhoto, 600);
+      if (has('aboutText')) cur.aboutText = cleanStr(s.aboutText, 20000);
+      if (s.socials && typeof s.socials === 'object') cur.socials = { instagram: cleanStr(s.socials.instagram ?? cur.socials.instagram, 400), vk: cleanStr(s.socials.vk ?? cur.socials.vk, 400), telegram: cleanStr(s.socials.telegram ?? cur.socials.telegram, 400), youtube: cleanStr(s.socials.youtube ?? cur.socials.youtube, 400), tiktok: cleanStr(s.socials.tiktok ?? cur.socials.tiktok, 400) };
+      if (s.platforms && typeof s.platforms === 'object') cur.platforms = { yandex: cleanStr(s.platforms.yandex ?? cur.platforms.yandex, 400), vkMusic: cleanStr(s.platforms.vkMusic ?? cur.platforms.vkMusic, 400), apple: cleanStr(s.platforms.apple ?? cur.platforms.apple, 400), spotify: cleanStr(s.platforms.spotify ?? cur.platforms.spotify, 400), youtubeMusic: cleanStr(s.platforms.youtubeMusic ?? cur.platforms.youtubeMusic, 400) };
+      if (s.contacts && typeof s.contacts === 'object') cur.contacts = { bookingEmail: cleanStr(s.contacts.bookingEmail ?? cur.contacts.bookingEmail, 250), bookingPhone: cleanStr(s.contacts.bookingPhone ?? cur.contacts.bookingPhone, 250), pressEmail: cleanStr(s.contacts.pressEmail ?? cur.contacts.pressEmail, 250), supportEmail: cleanStr(s.contacts.supportEmail ?? cur.contacts.supportEmail, 250), supportPhone: cleanStr(s.contacts.supportPhone ?? cur.contacts.supportPhone, 250) };
+      if (has('merchUrl')) cur.merchUrl = cleanStr(s.merchUrl, 600);
+      if (s.texts && typeof s.texts === 'object') {
+        const tx = s.texts, ct = cur.texts || {};
+        cur.texts = {
+          socialsNote: cleanStr(tx.socialsNote ?? ct.socialsNote ?? '', 2000), pressLead: cleanStr(tx.pressLead ?? ct.pressLead ?? '', 3000),
+          subscribeLead: cleanStr(tx.subscribeLead ?? ct.subscribeLead ?? '', 2000), helpLead: cleanStr(tx.helpLead ?? ct.helpLead ?? '', 3000),
+          merchText: cleanStr(tx.merchText ?? ct.merchText ?? '', 2000), faq: cleanStr(tx.faq ?? ct.faq ?? '', 20000),
+        };
+      }
+      cur.ticketOperatorName = cleanStr(s.ticketOperatorName, 200) || cur.ticketOperatorName || 'билетного оператора';
+      if (Array.isArray(s.pressLinks)) cur.pressLinks = s.pressLinks.map(x => ({ title: cleanStr(x.title, 200), url: cleanStr(x.url, 600) })).filter(x => x.url);
       audit(user, 'settings.update', '');
       save(); return sendJSON(res, 200, { ok: true, settings: cur });
     }
