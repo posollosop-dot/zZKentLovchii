@@ -128,7 +128,7 @@ migrateState();
    и не теряются между serverless-инстансами. Без переменных — прежний режим (файл /tmp). */
 const REDIS_URL = process.env.KV_REST_API_URL || process.env.UPSTASH_REDIS_REST_URL || '';
 const REDIS_TOKEN = process.env.KV_REST_API_TOKEN || process.env.UPSTASH_REDIS_REST_TOKEN || '';
-const REDIS_KEY = 'lovchii:state:v1';
+const REDIS_KEY = process.env.LOVCHII_REDIS_KEY || process.env.STATE_REDIS_KEY || 'lovchii:state:v1'; // для второго сайта на этой же базе задать свой ключ, напр. site2:state:v1
 const redisOn = !!(REDIS_URL && REDIS_TOKEN);
 let redisLoaded = false;
 let redisInitPromise = null;
