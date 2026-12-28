@@ -19,9 +19,6 @@ node server.js        # http://localhost:8903
 | Роль | E-mail | Пароль |
 |---|---|---|
 | Владелец | owner@lovchii.ru | owner2026 |
-| Администратор | admin@lovchii.ru | admin2026 |
-| Концертный менеджер | manager@lovchii.ru | manager2026 |
-| Редактор контента | editor@lovchii.ru | editor2026 |
 
 Пароль владельца можно задать переменной окружения `LV_OWNER_PASS` при первом запуске.
 

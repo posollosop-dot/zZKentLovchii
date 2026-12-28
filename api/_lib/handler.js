@@ -19,17 +19,16 @@ const PORT = process.env.PORT ? Number(process.env.PORT) : 8903;
 
 /* ---------------- seed ---------------- */
 function seedState() {
-  const mkUser = (email, pass, role, name) => {
+  const mkUser = (id, email, pass, role, name) => {
     const salt = crypto.randomBytes(16).toString('hex');
     const hash = crypto.scryptSync(pass, salt, 64).toString('hex');
-    return { id: uid(), email, name, role, salt, hash, createdAt: nowISO() };
+    return { id, email, name, role, salt, hash, createdAt: nowISO() };
   };
   return {
+    // Единственный готовый аккаунт — владелец. Стабильный ID: подписанный токен входа
+    // остаётся валиден между cold start serverless-инстансов (Vercel).
     users: [
-      mkUser('owner@lovchii.ru', process.env.LV_OWNER_PASS || 'owner2026', 'owner', 'Владелец'),
-      mkUser('admin@lovchii.ru', 'admin2026', 'admin', 'Администратор'),
-      mkUser('manager@lovchii.ru', 'manager2026', 'manager', 'Концертный менеджер'),
-      mkUser('editor@lovchii.ru', 'editor2026', 'editor', 'Редактор контента'),
+      mkUser('u-owner', 'owner@lovchii.ru', process.env.LV_OWNER_PASS || 'owner2026', 'owner', 'Владелец'),
     ],
     settings: {
       artistName: 'ЛОВЧИЙ',
@@ -54,20 +53,20 @@ function seedState() {
     concerts: [],
     releases: [
       {
-        id: uid(), title: 'YAMAGUCHII', type: 'single', isNew: true, date: '',
+        id: 'rel-yamaguchii', title: 'YAMAGUCHII', type: 'single', isNew: true, date: '',
         coverUrl: '/assets/img/yamaguchi-cover.jpg',
         desc: 'Свежий релиз. Слушайте прямо здесь — или переходите на официальные площадки.',
         platforms: {},
         tracks: [{ title: 'YAMAGUCHII', audioUrl: '/assets/audio/yamaguchii.m4a', duration: '3:04' }],
       },
       {
-        id: uid(), title: 'Искатель', type: 'single', isNew: false, date: '',
+        id: 'rel-iskatel', title: 'Искатель', type: 'single', isNew: false, date: '',
         coverUrl: '/assets/img/desert.jpg', desc: '',
         platforms: {},
         tracks: [{ title: 'Искатель', audioUrl: '/assets/audio/iskatel.m4a', duration: '2:57' }],
       },
       {
-        id: uid(), title: 'Зарифмуй', type: 'single', isNew: false, date: '', feat: 'Niggitos',
+        id: 'rel-zarifmuy', title: 'Зарифмуй', type: 'single', isNew: false, date: '', feat: 'Niggitos',
         coverUrl: '/assets/img/stage2.jpg', desc: 'Совместная работа Lovchii × Niggitos.',
         platforms: {},
         tracks: [{ title: 'Зарифмуй', audioUrl: '/assets/audio/zarifmuy.m4a', duration: '3:50' }],
@@ -75,17 +74,17 @@ function seedState() {
     ],
     videos: [],
     gallery: [
-      { id: uid(), url: '/assets/img/spb-vest.jpg', caption: 'Набережная Невы. Васильевский остров', category: 'Портреты', date: '' },
-      { id: uid(), url: '/assets/img/spb-jacket.jpg', caption: '«Припарковался» — дом Зингера, 23 сентября 2025', category: 'Портреты', date: '2025-09-23' },
-      { id: uid(), url: '/assets/img/stage2.jpg', caption: 'Февраль 2024', category: 'Жизнь', date: '2024-02-25' },
-      { id: uid(), url: '/assets/img/amphi.jpg', caption: 'Salaam — Конаклы, Анталья. 25 октября 2022', category: 'Жизнь', date: '2022-10-25' },
-      { id: uid(), url: '/assets/img/pinkcar.jpg', caption: '«Копьё совсем розовый» — 20 октября 2022', category: 'Жизнь', date: '2022-10-20' },
-      { id: uid(), url: '/assets/img/pool.jpg', caption: '«Подсушиться что-ли» — Шарм-эль-Шейх, 8 февраля 2022', category: 'Жизнь', date: '2022-02-08' },
-      { id: uid(), url: '/assets/img/desert.jpg', caption: '«Это не мистер Кредо…» — Safari Sharm, 10 января 2022', category: 'Жизнь', date: '2022-01-10' },
+      { id: 'gal-0', url: '/assets/img/spb-vest.jpg', caption: 'Набережная Невы. Васильевский остров', category: 'Портреты', date: '' },
+      { id: 'gal-1', url: '/assets/img/spb-jacket.jpg', caption: '«Припарковался» — дом Зингера, 23 сентября 2025', category: 'Портреты', date: '2025-09-23' },
+      { id: 'gal-2', url: '/assets/img/stage2.jpg', caption: 'Февраль 2024', category: 'Жизнь', date: '2024-02-25' },
+      { id: 'gal-3', url: '/assets/img/amphi.jpg', caption: 'Salaam — Конаклы, Анталья. 25 октября 2022', category: 'Жизнь', date: '2022-10-25' },
+      { id: 'gal-4', url: '/assets/img/pinkcar.jpg', caption: '«Копьё совсем розовый» — 20 октября 2022', category: 'Жизнь', date: '2022-10-20' },
+      { id: 'gal-5', url: '/assets/img/pool.jpg', caption: '«Подсушиться что-ли» — Шарм-эль-Шейх, 8 февраля 2022', category: 'Жизнь', date: '2022-02-08' },
+      { id: 'gal-6', url: '/assets/img/desert.jpg', caption: '«Это не мистер Кредо…» — Safari Sharm, 10 января 2022', category: 'Жизнь', date: '2022-01-10' },
     ],
     news: [
       {
-        id: uid(), tag: 'Релиз', date: '', title: 'YAMAGUCHII — новый трек',
+        id: 'news-yamaguchii', tag: 'Релиз', date: '', title: 'YAMAGUCHII — новый трек',
         lead: 'Свежий релиз ЛОВЧЕГО уже на всех площадках — и прямо здесь, на сайте.',
         body: 'Слушайте «YAMAGUCHII» в разделе «Музыка»: плеер на сайте или переход на официальные площадки.\n\nЭто первый звук который вы слышите на официальном сайте артиста — включайте и делитесь.',
         imageUrl: '/assets/img/yamaguchi-cover.jpg',
@@ -118,6 +117,8 @@ if (fs.existsSync(STATE_PATH)) {
   for (const k of Object.keys(s)) if (!(k in state)) state[k] = s[k];
   for (const k of Object.keys(s.settings)) if (!(k in state.settings)) state.settings[k] = s.settings[k];
   if (!Array.isArray(state.users) || !state.users.length) state.users = s.users;
+  // только владелец: старые готовые аккаунты больше не нужны
+  state.users = state.users.filter(u => !['admin@lovchii.ru', 'manager@lovchii.ru', 'editor@lovchii.ru'].includes(String(u.email || '').toLowerCase()));
 })();
 
 function save() {

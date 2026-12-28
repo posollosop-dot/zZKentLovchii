@@ -138,6 +138,15 @@
       else if (cabTab === 'settings') await renderSettings(host);
       else if (cabTab === 'users') await renderUsers(host);
     } catch (e) {
+      if (e && e.status === 401) {
+        try { localStorage.removeItem('lv_token'); } catch (err) { /* ignore */ }
+        RR.me = null; refreshAuthBtn();
+        host.innerHTML = '<div class="f-error show">Сессия закончилась. Нажмите кнопку ниже и войдите снова.</div>' +
+          '<button class="btn primary" id="cab-relogin" style="margin-top:14px">Войти снова</button>';
+        const reloginBtn = $('#cab-relogin', host);
+        if (reloginBtn) reloginBtn.addEventListener('click', () => ensureLogin());
+        return;
+      }
       host.innerHTML = '<div class="f-error show">' + esc(e.message || 'Ошибка загрузки') + '</div>';
     }
   }
