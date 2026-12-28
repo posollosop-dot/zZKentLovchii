@@ -459,6 +459,16 @@ main{flex:1}
   @keyframes sheetUp{from{transform:translateY(40px); opacity:.4}to{transform:none; opacity:1}}
   .f-grid{grid-template-columns:1fr}
   .kv{grid-template-columns:110px 1fr}
+  /* релизы на мобильном — компактные строки, а не большие карточки */
+  .release-grid{display:flex; flex-direction:column; gap:10px}
+  .release-card{display:flex; align-items:center; gap:12px; padding:10px 12px; border-radius:16px; min-height:78px}
+  .release-card:hover{transform:none}
+  .release-card::after{content:"›"; position:absolute; right:14px; top:50%; transform:translateY(-50%); color:var(--muted); font-size:24px; font-weight:900}
+  .release-cover{width:58px; height:58px; flex:none; aspect-ratio:auto; border-radius:10px}
+  .release-body{padding:0 22px 0 0; flex:1; min-width:0}
+  .release-title{display:block; font-size:15px; line-height:1.18; white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+  .release-meta{font-size:12px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+  .new-flag{top:16px; left:16px; font-size:9px; padding:3px 8px; letter-spacing:.08em}
   .player-vol input{width:68px}
   .tbl th:nth-child(3),.tbl td:nth-child(3){display:none}
 }

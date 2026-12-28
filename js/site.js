@@ -301,7 +301,7 @@
     },
     playRelease(release, trackIdx) {
       // очередь — ВСЕ треки всех релизов, чтобы ⏮/⏭ переключали между релизами
-      const rels = (RR.state && RR.state.releases) || [release];
+      const rels = sortedReleases((RR.state && RR.state.releases) || [release]);
       const all = [];
       rels.forEach(r => (r.tracks || []).filter(t => t.audioUrl).forEach(t => all.push({ ...t, release: r })));
       const queue = all.length ? all : (release.tracks || []).filter(t => t.audioUrl).map(t => ({ ...t, release }));
@@ -417,9 +417,18 @@
       '<a class="plat-btn" href="' + esc(v) + '" target="_blank" rel="noopener">Слушать: ' + (names[k] || k) + '</a>').join('') + '</div>';
   }
 
+  function sortedReleases(list) {
+    return [...(list || [])].sort((a, b) => {
+      if (!!a.isNew !== !!b.isNew) return a.isNew ? -1 : 1;
+      const da = Date.parse(a.date || ''), db = Date.parse(b.date || '');
+      if (!isNaN(da) && !isNaN(db) && db !== da) return db - da;
+      return 0;
+    });
+  }
+
   function openMusic() {
     const st = S();
-    const rels = (st && st.releases) || [];
+    const rels = sortedReleases((st && st.releases) || []);
     const body = !rels.length
       ? '<div class="empty"><p class="empty-title">Музыка скоро</p><p>Новые треки появятся здесь. А пока — соцсети артиста.</p><button class="btn primary" data-goto="socials">Соцсети</button></div>'
       : '<div class="h-sec">Релизы</div><div class="release-grid">' + rels.map(r =>
