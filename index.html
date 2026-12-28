@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>ЛОВЧИЙ — LOVCHII | Официальный сайт: концерты, билеты, музыка</title>
+<meta name="description" content="Официальный сайт рэп-артиста ЛОВЧИЙ: концертная сцена, гастроли и билеты, музыка, клипы, фотогалерея и новости. Новый релиз — YAMAGUCHII.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23070708'/%3E%3Ctext x='32' y='44' font-family='Arial Black,Arial' font-size='34' font-weight='900' fill='%23ff2e1f' text-anchor='middle'%3E%D0%9B%3C/text%3E%3C/svg%3E">
+<link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+<!-- сцена: свет, лучи, дым (canvas) -->
+<canvas id="stage-canvas" aria-hidden="true"></canvas>
+<div id="stage-flash" aria-hidden="true"></div>
+<div id="stage-vignette" aria-hidden="true"></div>
+
+<div class="app" id="app">
+  <!-- topbar -->
+  <header class="topbar">
+    <button class="brand" data-home aria-label="ЛОВЧИЙ — на главную">
+      <span class="brand-mark">Л</span><span class="brand-name">ЛОВЧИЙ</span><span class="brand-lat">LOVCHII</span>
+    </button>
+    <nav class="topnav" aria-label="Основная навигация">
+      <button data-goto="concerts">Концерты</button>
+      <button data-goto="music">Музыка</button>
+      <button data-goto="videos">Видео</button>
+      <button data-goto="gallery">Фото</button>
+      <button data-goto="about">Об артисте</button>
+    </nav>
+    <div class="top-actions">
+      <button class="btn ghost sm" data-goto="socials">Соцсети</button>
+      <button class="btn primary sm" data-act="open-cabinet">Вход</button>
+    </div>
+  </header>
+
+  <!-- главный экран: сцена -->
+  <main id="view-site">
+    <section class="hero" id="hero">
+      <div class="hero-photo" id="hero-photo" aria-hidden="true"></div>
+      <div class="hero-inner">
+        <p class="hero-kicker"><span class="live-dot"></span> LIVE&nbsp;&middot;&nbsp;HIP-HOP</p>
+        <h1 class="hero-name" aria-label="ЛОВЧИЙ">ЛОВЧИЙ</h1>
+        <p class="hero-tag" id="hero-tagline">Рэп. Сцена. Живой звук.</p>
+        <div class="hero-ctas">
+          <button class="btn primary lg" data-goto="concerts">Концерты</button>
+          <button class="btn lg" data-goto="music">Слушать</button>
+          <button class="btn lg" data-goto="about">Об артисте</button>
+          <button class="btn ghost lg" data-goto="socials">Соцсети</button>
+        </div>
+        <div class="hero-next" id="hero-next"></div>
+      </div>
+      <div class="hero-scrollhint" aria-hidden="true"><span></span></div>
+    </section>
+
+    <!-- нижняя навигация по разделам (модалки) -->
+    <nav class="chipnav" aria-label="Разделы сайта">
+      <button data-goto="concerts">Концерты</button>
+      <button data-goto="music">Музыка</button>
+      <button data-goto="videos">Видео</button>
+      <button data-goto="gallery">Галерея</button>
+      <button data-goto="news">Новости</button>
+      <button data-goto="about">Об артисте</button>
+      <button data-goto="contacts">Контакты</button>
+      <button data-goto="cooperation">Сотрудничество</button>
+    </nav>
+
+    <section class="now-strip" id="now-strip" aria-label="Сейчас на площадке"></section>
+
+    <footer class="site-foot">
+      <div class="foot-name">ЛОВЧИЙ</div>
+      <p>Официальный сайт артиста. Билеты — у официальных операторов.</p>
+      <div class="foot-links">
+        <button data-goto="faq">Вопросы и билеты</button>
+        <button data-goto="help">Помощь покупателям</button>
+        <button data-goto="press">Пресса</button>
+        <button data-goto="subscribe">Подписка на даты</button>
+      </div>
+      <p class="foot-copy">&copy; <span id="year"></span> ЛОВЧИЙ / LOVCHII</p>
+    </footer>
+  </main>
+
+  <!-- кабинеты (Type-D): поверх сайта, сайт остаётся фоном -->
+  <main id="view-cabinet" hidden></main>
+</div>
+
+<div id="modal-root"></div>
+<div id="player-root"></div>
+<div id="toast" role="status" aria-live="polite"></div>
+
+<script src="/js/core.js"></script>
+<script src="/js/stage.js"></script>
+<script src="/js/site.js"></script>
+<script src="/js/admin.js"></script>
+<script src="/js/app.js"></script>
+</body>
+</html>
