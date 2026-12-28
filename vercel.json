@@ -4,9 +4,10 @@
   "installCommand": null,
   "buildCommand": null,
   "rewrites": [
-    { "source": "/assets/uploads/:path*", "destination": "/api/uploads/:path*" }
+    { "source": "/api/:path*", "destination": "/api/index.js?path=:path*" },
+    { "source": "/assets/uploads/:path*", "destination": "/api/index.js?path=uploads/:path*" }
   ],
   "functions": {
-    "api/[...slug].js": { "maxDuration": 30 }
+    "api/index.js": { "maxDuration": 30 }
   }
 }

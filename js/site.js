@@ -290,6 +290,7 @@
       if (this.audio) return this.audio;
       const a = new Audio();
       a.preload = 'metadata';
+      try { const v = Number(localStorage.getItem('lv_vol')); if (isFinite(v) && v >= 0 && v <= 1) a.volume = v; } catch (e) { /* ignore */ }
       a.addEventListener('timeupdate', () => this.syncUI());
       a.addEventListener('loadedmetadata', () => this.syncUI());
       a.addEventListener('ended', () => this.next(true));
@@ -299,15 +300,23 @@
       return a;
     },
     playRelease(release, trackIdx) {
-      const tracks = (release.tracks || []).filter(t => t.audioUrl);
-      if (!tracks.length) { RR.toast('Для этого релиза нет аудиофайла — откройте официальные площадки'); return; }
-      this.release = release; this.queue = tracks;
-      this.idx = Math.min(trackIdx || 0, tracks.length - 1);
+      // очередь — ВСЕ треки всех релизов, чтобы ⏮/⏭ переключали между релизами
+      const rels = (RR.state && RR.state.releases) || [release];
+      const all = [];
+      rels.forEach(r => (r.tracks || []).filter(t => t.audioUrl).forEach(t => all.push({ ...t, release: r })));
+      const queue = all.length ? all : (release.tracks || []).filter(t => t.audioUrl).map(t => ({ ...t, release }));
+      if (!queue.length) { RR.toast('Для этого релиза нет аудиофайла — откройте официальные площадки'); return; }
+      const startTrack = (release.tracks || []).filter(t => t.audioUrl)[trackIdx || 0];
+      let idx = startTrack ? queue.findIndex(t => t.audioUrl === startTrack.audioUrl && t.release && t.release.id === release.id) : 0;
+      if (idx < 0) idx = 0;
+      this.queue = queue; this.idx = idx;
+      this.release = queue[idx].release || release;
       this.loadCurrent(true);
     },
     loadCurrent(autoplay) {
       const a = this.ensure();
       const tr = this.queue[this.idx];
+      if (tr && tr.release) this.release = tr.release;
       a.src = tr.audioUrl;
       renderPlayerBar();
       this.syncUI();
@@ -319,12 +328,24 @@
       if (a.paused) a.play().catch(() => {}); else a.pause();
     },
     next(auto) {
+      if (!this.queue.length) return;
       if (this.idx < this.queue.length - 1) { this.idx++; this.loadCurrent(true); }
       else if (auto) { this.playing = false; markPlaying(); this.syncUI(); }
+      else { this.idx = 0; this.loadCurrent(true); } // ручное ⏭ в конце — сначала списка
     },
-    prev() { if (this.idx > 0) { this.idx--; this.loadCurrent(true); } },
+    prev() {
+      const a = this.audio;
+      if (a && a.currentTime > 3) { a.currentTime = 0; a.play().catch(() => {}); return; }
+      if (this.idx > 0) { this.idx--; this.loadCurrent(true); }
+      else if (a) { a.currentTime = 0; }
+    },
     seek(sec) { const a = this.audio; if (a && a.duration) a.currentTime = Math.min(sec, a.duration); },
-    setVolume(v) { if (this.audio) this.audio.volume = Math.max(0, Math.min(1, v)); },
+    setVolume(v) {
+      v = Math.max(0, Math.min(1, v));
+      if (this.audio) { this.audio.volume = v; if (v > 0) this.audio.muted = false; }
+      try { localStorage.setItem('lv_vol', String(v)); } catch (e) { /* ignore */ }
+      this.syncUI();
+    },
     current() { return this.queue[this.idx] || null; },
     syncUI() {
       const a = this.audio; if (!a) return;
@@ -336,6 +357,10 @@
       if (range && dur) { range.max = dur; if (document.activeElement !== range) range.value = cur; }
       const btn = document.getElementById('pl-toggle');
       if (btn) btn.innerHTML = this.playing ? '❚❚' : '▶';
+      const vol = document.getElementById('pl-vol');
+      if (vol && document.activeElement !== vol) vol.value = a.muted ? 0 : a.volume;
+      const vIcon = document.getElementById('pl-vol-icon');
+      if (vIcon) vIcon.textContent = (a.muted || a.volume === 0) ? '🔇' : (a.volume < 0.5 ? '🔉' : '🔊');
       const eq = document.getElementById('pl-eq');
       if (eq) eq.style.visibility = this.playing ? 'visible' : 'hidden';
     },
@@ -366,7 +391,7 @@
       '<button class="pbtn" id="pl-prev" aria-label="Предыдущий трек">⏮</button>' +
       '<button class="pbtn main" id="pl-toggle" aria-label="Играть/пауза">▶</button>' +
       '<button class="pbtn" id="pl-next" aria-label="Следующий трек">⏭</button>' +
-      '<span class="player-vol">🔊<input type="range" id="pl-vol" min="0" max="1" step="0.05" value="' + (p.audio?.volume ?? 1) + '" aria-label="Громкость"></span>' +
+      '<span class="player-vol"><button type="button" class="player-vol-icon" id="pl-vol-icon" aria-label="Звук вкл/выкл">🔊</button><input type="range" id="pl-vol" min="0" max="1" step="0.05" value="' + (p.audio?.volume ?? 1) + '" aria-label="Громкость"></span>' +
       '</div></div>' +
       '<input type="range" class="player-range" id="pl-range" min="0" max="100" value="0" aria-label="Позиция">' +
       '<div class="player-times"><span id="pl-cur">0:00</span><span id="pl-dur">' + esc(tr.duration || '') + '</span></div>' +
@@ -376,6 +401,12 @@
     $('#pl-prev').addEventListener('click', () => p.prev());
     $('#pl-range').addEventListener('input', e => p.seek(Number(e.target.value)));
     $('#pl-vol').addEventListener('input', e => p.setVolume(Number(e.target.value)));
+    $('#pl-vol-icon').addEventListener('click', () => {
+      const a = p.ensure();
+      if (a.volume > 0 && !a.muted) { a.muted = true; }
+      else { a.muted = false; if (a.volume === 0) p.setVolume(0.8); }
+      p.syncUI();
+    });
   }
 
   function platformButtons(platforms) {

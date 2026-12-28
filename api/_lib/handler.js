@@ -185,6 +185,7 @@ function sendJSON(res, code, obj) {
   res.end(body);
 }
 function readBody(req, limit = 2_000_000) {
+  if (req._presetBody !== undefined) return Promise.resolve(req._presetBody); // Vercel уже распарсил JSON
   return new Promise((resolve, reject) => {
     let size = 0; const chunks = [];
     req.on('data', c => { size += c.length; if (size > limit) { reject(new Error('too large')); req.destroy(); } else chunks.push(c); });
@@ -565,7 +566,7 @@ function serveStatic(req, res, pathname) {
         return;
       }
     }
-    res.writeHead(200, { 'Content-Type': type, 'Content-Length': st.size, 'Cache-Control': ext === '.html' ? 'no-cache' : 'public, max-age=86400' });
+    res.writeHead(200, { 'Content-Type': type, 'Content-Length': st.size, 'Cache-Control': (ext === '.html' || ext === '.js' || ext === '.css') ? 'no-cache' : 'public, max-age=86400' });
     fs.createReadStream(filePath).pipe(res);
   });
 }
