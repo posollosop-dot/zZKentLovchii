@@ -23,17 +23,33 @@
     let blobEnabled = false;
     try { blobEnabled = !!(await adm('/api/admin/blob-status')).enabled; } catch (e) { /* статус недоступен — легаси */ }
     if (blobEnabled) {
+      const ext = (file.name.split('.').pop() || '').toLowerCase();
+      const ctMap = { mp3: 'audio/mpeg', m4a: 'audio/mp4', wav: 'audio/wav', ogg: 'audio/ogg', mp4: 'video/mp4', webm: 'video/webm', png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', webp: 'image/webp' };
+      const contentType = ctMap[ext] || file.type || 'application/octet-stream';
+      const safe = file.name.replace(/[^\w.\- ]+/g, '-').replace(/\s+/g, '-');
+      const pathname = 'uploads/' + folder + '/' + Date.now() + '-' + safe;
+      let clientToken = '';
       try {
-        const mod = await import('https://cdn.jsdelivr.net/npm/@vercel/blob@0.23.4/+esm');
-        const safe = file.name.replace(/[^\w.\- ]+/g, '-').replace(/\s+/g, '-');
-        const blob = await mod.upload('uploads/' + folder + '/' + Date.now() + '-' + safe, file, {
-          access: 'public',
-          handleUploadUrl: '/api/admin/blob-token',
-          contentType: file.type || undefined,
+        const r = await adm('/api/admin/blob-token', 'POST', {
+          type: 'blob.generate-client-token',
+          payload: { pathname, callbackUrl: location.origin + '/api/admin/blob-token', clientPayload: '', multipart: false },
         });
+        clientToken = r.clientToken || '';
+      } catch (e) {
+        throw new Error('Токен загрузки Blob: ' + (e.message || e));
+      }
+      if (!clientToken) throw new Error('Токен загрузки Blob: сервер не вернул токен');
+      let mod;
+      try {
+        mod = await import('https://cdn.jsdelivr.net/npm/@vercel/blob@0.23.4/+esm');
+      } catch (e) {
+        throw new Error('Библиотека Blob (CDN): ' + (e.message || e));
+      }
+      try {
+        const blob = await mod.put(pathname, file, { access: 'public', token: clientToken, contentType });
         return blob.url;
       } catch (e) {
-        throw new Error('Не удалось загрузить в Blob-хранилище. Проверьте, что вы вошли в кабинет, или вставьте прямую ссылку на файл.');
+        throw new Error('Загрузка в Blob: ' + (e.message || e));
       }
     }
     if (file.size > 3_200_000) {

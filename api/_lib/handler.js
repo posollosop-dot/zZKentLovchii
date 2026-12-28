@@ -437,8 +437,11 @@ async function api(req, res, url) {
 
   // --- admin ---
   if (p.startsWith('/api/admin/')) {
-    const user = getSession(req);
-    if (!user) return sendJSON(res, 401, { error: 'Требуется вход.' });
+    // колбэк о завершении загрузки от Vercel Blob приходит без нашей сессии —
+    // подлинность проверяет handleUpload по подписи x-vercel-signature
+    const isBlobCallback = p === '/api/admin/blob-token' && !!req.headers['x-vercel-signature'];
+    const user = isBlobCallback ? null : getSession(req);
+    if (!user && !isBlobCallback) return sendJSON(res, 401, { error: 'Требуется вход.' });
     if (method === 'POST' || method === 'PATCH' || method === 'PUT' || method === 'DELETE') {
       // blob-token запрашивает SDK из браузера без нашего заголовка — там авторизация по cookie-сессии выше
       if (req.headers['x-lv-app'] !== '1' && p !== '/api/admin/blob-token') return sendJSON(res, 403, { error: 'forbidden' });
@@ -450,16 +453,17 @@ async function api(req, res, url) {
       return sendJSON(res, 200, { enabled: !!process.env.BLOB_READ_WRITE_TOKEN });
     }
     if (method === 'POST' && sub === 'blob-token') {
-      if (!can(user, 'media')) return sendJSON(res, 403, { error: 'Нет доступа.' });
+      const body = await readBody(req, 200_000);
+      // токен выдаём только авторизованным; колбэк upload-completed проверяем по подписи внутри handleUpload
+      if (body.type === 'blob.generate-client-token' && !can(user, 'media')) return sendJSON(res, 403, { error: 'Нет доступа.' });
       if (!process.env.BLOB_READ_WRITE_TOKEN) return sendJSON(res, 501, { error: 'Blob не подключён: создайте Blob store в Vercel (Storage → Blob) и подключите к проекту.' });
       let handleUpload;
       try { ({ handleUpload } = require('@vercel/blob/client')); }
       catch (e) { return sendJSON(res, 501, { error: 'Пакет @vercel/blob не установлен (нужен npm install).' }); }
       try {
-        const body = await readBody(req, 200_000);
         const result = await handleUpload({
           body,
-          request: new Request('http://localhost/api/admin/blob-token', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body || {}) }),
+          request: new Request('http://localhost/api/admin/blob-token', { method: 'POST', headers: { 'content-type': 'application/json', 'x-vercel-signature': req.headers['x-vercel-signature'] || '' }, body: JSON.stringify(body || {}) }),
           onBeforeGenerateToken: async pathname => {
             if (!can(user, 'media')) throw new Error('Нет доступа.');
             if (!String(pathname).startsWith('uploads/')) throw new Error('Недопустимый путь файла.');
