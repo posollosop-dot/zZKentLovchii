@@ -1,0 +1,12 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": null,
+  "installCommand": null,
+  "buildCommand": null,
+  "rewrites": [
+    { "source": "/assets/uploads/:path*", "destination": "/api/uploads/:path*" }
+  ],
+  "functions": {
+    "api/[...slug].js": { "maxDuration": 30 }
+  }
+}
