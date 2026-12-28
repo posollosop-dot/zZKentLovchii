@@ -440,9 +440,48 @@ async function api(req, res, url) {
     const user = getSession(req);
     if (!user) return sendJSON(res, 401, { error: 'Требуется вход.' });
     if (method === 'POST' || method === 'PATCH' || method === 'PUT' || method === 'DELETE') {
-      if (req.headers['x-lv-app'] !== '1') return sendJSON(res, 403, { error: 'forbidden' });
+      // blob-token запрашивает SDK из браузера без нашего заголовка — там авторизация по cookie-сессии выше
+      if (req.headers['x-lv-app'] !== '1' && p !== '/api/admin/blob-token') return sendJSON(res, 403, { error: 'forbidden' });
     }
     const sub = p.slice('/api/admin/'.length);
+
+    // прямая загрузка файлов из браузера в Vercel Blob (обход лимита ~4,5 МБ у serverless)
+    if (method === 'GET' && sub === 'blob-status') {
+      return sendJSON(res, 200, { enabled: !!process.env.BLOB_READ_WRITE_TOKEN });
+    }
+    if (method === 'POST' && sub === 'blob-token') {
+      if (!can(user, 'media')) return sendJSON(res, 403, { error: 'Нет доступа.' });
+      if (!process.env.BLOB_READ_WRITE_TOKEN) return sendJSON(res, 501, { error: 'Blob не подключён: создайте Blob store в Vercel (Storage → Blob) и подключите к проекту.' });
+      let handleUpload;
+      try { ({ handleUpload } = require('@vercel/blob/client')); }
+      catch (e) { return sendJSON(res, 501, { error: 'Пакет @vercel/blob не установлен (нужен npm install).' }); }
+      try {
+        const body = await readBody(req, 200_000);
+        const result = await handleUpload({
+          body,
+          request: new Request('http://localhost/api/admin/blob-token', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body || {}) }),
+          onBeforeGenerateToken: async pathname => {
+            if (!can(user, 'media')) throw new Error('Нет доступа.');
+            if (!String(pathname).startsWith('uploads/')) throw new Error('Недопустимый путь файла.');
+            return {
+              allowedContentTypes: ['image/png', 'image/jpeg', 'image/webp', 'audio/mpeg', 'audio/mp4', 'audio/x-m4a', 'audio/wav', 'audio/x-wav', 'audio/ogg', 'audio/webm', 'video/mp4', 'video/webm'],
+              maximumSizeInBytes: 500 * 1024 * 1024,
+              tokenPayload: JSON.stringify({ userId: user.id }),
+            };
+          },
+          onUploadCompleted: async () => { /* файл уже в Blob, ссылка приходит клиенту сразу */ },
+        });
+        if (result && typeof result.text === 'function' && typeof result.status === 'number') {
+          const t = await result.text();
+          res.writeHead(result.status, { 'Content-Type': 'application/json' });
+          return res.end(t);
+        }
+        return sendJSON(res, 200, result);
+      } catch (e) {
+        console.error('blob-token', e);
+        return sendJSON(res, 403, { error: (e && e.message) || 'Не удалось подготовить загрузку.' });
+      }
+    }
 
     if (method === 'GET' && sub === 'dashboard') {
       return sendJSON(res, 200, {

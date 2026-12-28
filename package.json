@@ -2,6 +2,13 @@
   "name": "lovchii",
   "private": true,
   "type": "commonjs",
-  "scripts": { "start": "node server.js" },
-  "engines": { "node": ">=18" }
+  "scripts": {
+    "start": "node server.js"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "dependencies": {
+    "@vercel/blob": "0.23.4"
+  }
 }

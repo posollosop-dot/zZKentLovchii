@@ -17,6 +17,38 @@
     return RR.api(path, { method: method || 'GET', body, token: token() });
   }
 
+  // Загрузка файла: если подключён Vercel Blob — напрямую браузер->Blob (без лимита 4,5 МБ функции),
+  // иначе прежним способом через сервер (локально / маленькие файлы).
+  async function uploadMedia(file, folder) {
+    let blobEnabled = false;
+    try { blobEnabled = !!(await adm('/api/admin/blob-status')).enabled; } catch (e) { /* статус недоступен — легаси */ }
+    if (blobEnabled) {
+      try {
+        const mod = await import('https://cdn.jsdelivr.net/npm/@vercel/blob@0.23.4/+esm');
+        const safe = file.name.replace(/[^\w.\- ]+/g, '-').replace(/\s+/g, '-');
+        const blob = await mod.upload('uploads/' + folder + '/' + Date.now() + '-' + safe, file, {
+          access: 'public',
+          handleUploadUrl: '/api/admin/blob-token',
+          contentType: file.type || undefined,
+        });
+        return blob.url;
+      } catch (e) {
+        throw new Error('Не удалось загрузить в Blob-хранилище. Проверьте, что вы вошли в кабинет, или вставьте прямую ссылку на файл.');
+      }
+    }
+    if (file.size > 3_200_000) {
+      throw new Error('Файл больше ~3 МБ: на Vercel серверная загрузка ограничена ~4,5 МБ. Подключите Blob (Storage → Blob в Vercel) или вставьте прямую ссылку на файл.');
+    }
+    const data = await new Promise((resolve, reject) => {
+      const r = new FileReader();
+      r.onload = () => resolve(r.result);
+      r.onerror = reject;
+      r.readAsDataURL(file);
+    });
+    const r = await adm('/api/admin/upload', 'POST', { data });
+    return r.url;
+  }
+
   async function fetchMe() {
     try {
       const r = await RR.api('/api/auth/me', token() ? { token: token() } : {});
@@ -186,19 +218,15 @@
     if (!input) return;
     input.addEventListener('change', async () => {
       const file = input.files[0]; if (!file) return;
-      const reader = new FileReader();
-      reader.onload = async () => {
-        try {
-          const r = await adm('/api/admin/upload', 'POST', { data: reader.result });
-          const inp = $('#' + targetInputId, win.bodyEl);
-          if (inp) inp.value = r.url;
-          const zone = input.closest('.upload-zone');
-          zone.innerHTML = '<img src="' + esc(r.url) + '" alt=""><span>Загружено. Нажмите, чтобы заменить</span><input type="file" id="' + zoneId + '-file" accept="image/png,image/jpeg,image/webp" hidden>';
-          wireUpload(win, zoneId, targetInputId);
-          RR.toast('Картинка загружена');
-        } catch (e) { RR.toast(e.message || 'Ошибка загрузки', true); }
-      };
-      reader.readAsDataURL(file);
+      try {
+        const url = await uploadMedia(file, 'images');
+        const inp = $('#' + targetInputId, win.bodyEl);
+        if (inp) inp.value = url;
+        const zone = input.closest('.upload-zone');
+        zone.innerHTML = '<img src="' + esc(url) + '" alt=""><span>Загружено. Нажмите, чтобы заменить</span><input type="file" id="' + zoneId + '-file" accept="image/png,image/jpeg,image/webp" hidden>';
+        wireUpload(win, zoneId, targetInputId);
+        RR.toast('Картинка загружена');
+      } catch (e) { RR.toast(e.message || 'Ошибка загрузки', true); }
     });
   }
 
@@ -420,15 +448,11 @@
           $('.er-track-del', d).addEventListener('click', () => d.remove());
           $('.er-t-file', d).addEventListener('change', async e => {
             const file = e.target.files[0]; if (!file) return;
-            const reader = new FileReader();
-            reader.onload = async () => {
-              try {
-                const r = await adm('/api/admin/upload', 'POST', { data: reader.result });
-                $('.er-t-url', d).value = r.url;
-                RR.toast('Аудио загружено: ' + file.name);
-              } catch (err) { RR.toast(err.message || 'Ошибка загрузки', true); }
-            };
-            reader.readAsDataURL(file);
+            try {
+              const url = await uploadMedia(file, 'tracks');
+              $('.er-t-url', d).value = url;
+              RR.toast('Аудио загружено: ' + file.name);
+            } catch (err) { RR.toast(err.message || 'Ошибка загрузки', true); }
           });
         };
         tracksInit.forEach(addRow);
@@ -469,15 +493,11 @@
         const inp = $('#ev-file-upload', win.bodyEl);
         if (inp) inp.addEventListener('change', async e => {
           const file = e.target.files[0]; if (!file) return;
-          const reader = new FileReader();
-          reader.onload = async () => {
-            try {
-              const r = await adm('/api/admin/upload', 'POST', { data: reader.result });
-              const f = $('#ev-file', win.bodyEl); if (f) f.value = r.url;
-              RR.toast('Видео загружено: ' + file.name);
-            } catch (err) { RR.toast(err.message || 'Ошибка загрузки', true); }
-          };
-          reader.readAsDataURL(file);
+          try {
+            const url = await uploadMedia(file, 'videos');
+            const f = $('#ev-file', win.bodyEl); if (f) f.value = url;
+            RR.toast('Видео загружено: ' + file.name);
+          } catch (err) { RR.toast(err.message || 'Ошибка загрузки', true); }
         });
       },
       collect: win => {
