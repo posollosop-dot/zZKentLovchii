@@ -42,9 +42,9 @@
       content:
         '<div class="f-error" id="login-err"></div>' +
         '<div class="f-grid" style="grid-template-columns:1fr">' +
-        '<div class="f-field"><label class="f-label" for="login-email">E-mail</label><input class="f-input" id="login-email" type="email" autocomplete="username" placeholder="owner@lovchii.ru"></div>' +
+        '<div class="f-field"><label class="f-label" for="login-email">E-mail</label><input class="f-input" id="login-email" type="email" autocomplete="username"></div>' +
         '<div class="f-field"><label class="f-label" for="login-pass">Пароль</label><input class="f-input" id="login-pass" type="password" autocomplete="current-password"></div>' +
-        '</div><p class="muted small" style="margin-top:12px">Демо-доступы: owner@lovchii.ru / owner2026 (владелец), admin@lovchii.ru / admin2026, manager@lovchii.ru / manager2026, editor@lovchii.ru / editor2026. Смените пароли после входа.</p>',
+        '</div>',
     });
     const go = async () => {
       const email = $('#login-email', win.bodyEl).value.trim();
@@ -405,9 +405,22 @@
             '<div class="f-field"><label class="f-label">Название трека</label><input class="f-input er-t-title" value="' + esc(t.title || '') + '"></div>' +
             '<div class="f-field"><label class="f-label">Длительность</label><input class="f-input er-t-dur" value="' + esc(t.duration || '') + '" placeholder="3:04"></div>' +
             '<div class="f-field full"><label class="f-label">URL аудиофайла</label><input class="f-input er-t-url" value="' + esc(t.audioUrl || '') + '" placeholder="/assets/audio/track.m4a"></div>' +
+            '<div class="f-field full"><label class="btn ghost sm" style="cursor:pointer;display:inline-flex">Загрузить аудиофайл<input type="file" class="er-t-file" accept="audio/*,.m4a,.mp3,.wav,.ogg" hidden></label> <span class="muted small">или вставьте ссылку выше</span></div>' +
             '<div class="f-field full"><button class="btn danger sm er-track-del" type="button">Убрать трек</button></div>';
           wrap.appendChild(d);
           $('.er-track-del', d).addEventListener('click', () => d.remove());
+          $('.er-t-file', d).addEventListener('change', async e => {
+            const file = e.target.files[0]; if (!file) return;
+            const reader = new FileReader();
+            reader.onload = async () => {
+              try {
+                const r = await adm('/api/admin/upload', 'POST', { data: reader.result });
+                $('.er-t-url', d).value = r.url;
+                RR.toast('Аудио загружено: ' + file.name);
+              } catch (err) { RR.toast(err.message || 'Ошибка загрузки', true); }
+            };
+            reader.readAsDataURL(file);
+          });
         };
         tracksInit.forEach(addRow);
         $('#er-track-add', win.bodyEl).addEventListener('click', () => addRow({}));
@@ -437,11 +450,27 @@
         field('Дата', 'ev-date', (v.date || '').slice(0, 10)) +
         field('YouTube ID', 'ev-yt', v.youtubeId, { ph: 'dQw4w9WgXcQ', hint: 'ID из адреса youtube.com/watch?v=…' }) +
         field('Или URL видеофайла', 'ev-file', v.fileUrl, { full: true }) +
+        '<div class="f-field full"><label class="btn ghost sm" style="cursor:pointer;display:inline-flex">Загрузить видеофайл<input type="file" id="ev-file-upload" accept="video/*,.mp4,.webm" hidden></label> <span class="muted small">MP4/WebM — или вставьте ссылку выше. Большие видео лучше разместить отдельно и дать ссылку.</span></div>' +
         uploadZone('ev-poster', v.posterUrl) +
         field('URL постера', 'ev-poster-url', v.posterUrl, { full: true }) +
         field('Описание', 'ev-desc', v.desc, { ta: true, full: true }) +
         '</div>',
-      wire: win => wireUpload(win, 'ev-poster', 'ev-poster-url'),
+      wire(win) {
+        wireUpload(win, 'ev-poster', 'ev-poster-url');
+        const inp = $('#ev-file-upload', win.bodyEl);
+        if (inp) inp.addEventListener('change', async e => {
+          const file = e.target.files[0]; if (!file) return;
+          const reader = new FileReader();
+          reader.onload = async () => {
+            try {
+              const r = await adm('/api/admin/upload', 'POST', { data: reader.result });
+              const f = $('#ev-file', win.bodyEl); if (f) f.value = r.url;
+              RR.toast('Видео загружено: ' + file.name);
+            } catch (err) { RR.toast(err.message || 'Ошибка загрузки', true); }
+          };
+          reader.readAsDataURL(file);
+        });
+      },
       collect: win => {
         const val = id => $(id, win.bodyEl).value.trim();
         return { title: val('#ev-title'), kind: $('#ev-kind', win.bodyEl).value, date: val('#ev-date'), youtubeId: val('#ev-yt'), fileUrl: val('#ev-file'), posterUrl: val('#ev-poster-url'), desc: val('#ev-desc') };

@@ -210,7 +210,7 @@ function cleanArr(v) { return Array.isArray(v) ? v : []; }
 
 /* роли: owner > admin > manager/editor (по направлениям) */
 const PERMS = {
-  owner:   ['concerts', 'content', 'inbox', 'settings', 'users'],
+  owner:   ['concerts', 'content', 'inbox', 'settings', 'users', 'media'],
   admin:   ['concerts', 'content', 'inbox', 'settings', 'media'],
   manager: ['concerts', 'inbox', 'media'],
   editor:  ['content', 'media'],
@@ -447,21 +447,33 @@ async function api(req, res, url) {
       save(); return sendJSON(res, 200, { ok: true, settings: cur });
     }
 
-    // загрузка изображений (base64 JSON) — magic bytes
+    // загрузка медиа (base64 JSON): картинки / аудио / видео — проверка magic bytes
     if (method === 'POST' && sub === 'upload') {
       if (!can(user, 'media')) return sendJSON(res, 403, { error: 'Нет доступа.' });
-      const body = await readBody(req, 12_000_000);
-      const m = /^data:image\/(png|jpeg|webp);base64,(.+)$/.exec(body.data || '');
-      if (!m) return sendJSON(res, 400, { error: 'Нужна картинка (png/jpg/webp).' });
+      const body = await readBody(req, 95_000_000);
+      const m = /^data:([\w.+-]+\/[\w.+-]+);base64,(.+)$/.exec(body.data || '');
+      if (!m) return sendJSON(res, 400, { error: 'Нужен файл (картинка, аудио или видео).' });
+      const mime = m[1].toLowerCase();
       const buf = Buffer.from(m[2], 'base64');
-      const magic = buf.subarray(0, 4).toString('hex');
-      const ok = (m[1] === 'png' && magic.startsWith('89504e47')) || (m[1] === 'jpeg' && magic.startsWith('ffd8')) || (m[1] === 'webp' && buf.subarray(8, 12).toString() === 'WEBP');
-      if (!ok) return sendJSON(res, 400, { error: 'Файл не похож на изображение.' });
-      const ext = m[1] === 'jpeg' ? 'jpg' : m[1];
+      if (!buf.length) return sendJSON(res, 400, { error: 'Пустой файл.' });
+      const hex = n => buf.subarray(0, n).toString('hex');
+      const tag = (o, n) => buf.subarray(o, o + n).toString('latin1');
+      let ext = null;
+      if (mime === 'image/png' && hex(4) === '89504e47') ext = 'png';
+      else if (mime === 'image/jpeg' && hex(2) === 'ffd8') ext = 'jpg';
+      else if (mime === 'image/webp' && tag(0, 4) === 'RIFF' && tag(8, 4) === 'WEBP') ext = 'webp';
+      else if (mime === 'audio/mpeg' && (tag(0, 3) === 'ID3' || (buf[0] === 0xff && (buf[1] & 0xe0) === 0xe0))) ext = 'mp3';
+      else if ((mime === 'audio/wav' || mime === 'audio/wave' || mime === 'audio/x-wav') && tag(0, 4) === 'RIFF' && tag(8, 4) === 'WAVE') ext = 'wav';
+      else if (mime === 'audio/ogg' && tag(0, 4) === 'OggS') ext = 'ogg';
+      else if ((mime === 'audio/mp4' || mime === 'audio/x-m4a' || mime === 'audio/m4a') && tag(4, 4) === 'ftyp') ext = 'm4a';
+      else if (mime === 'video/mp4' && tag(4, 4) === 'ftyp') ext = 'mp4';
+      else if ((mime === 'video/webm' || mime === 'audio/webm') && hex(4) === '1a45dfa3') ext = 'webm';
+      if (!ext) return sendJSON(res, 400, { error: 'Файл не похож на картинку, аудио или видео.' });
       const name = crypto.createHash('sha256').update(buf).digest('hex').slice(0, 20) + '.' + ext;
-      fs.writeFileSync(path.join(UPLOAD_DIR, name), buf);
+      try { fs.writeFileSync(path.join(UPLOAD_DIR, name), buf); }
+      catch (e) { return sendJSON(res, 500, { error: 'Не удалось сохранить файл.' }); }
       audit(user, 'upload', name);
-      return sendJSON(res, 201, { ok: true, url: '/assets/uploads/' + name });
+      return sendJSON(res, 201, { ok: true, url: '/assets/uploads/' + name, ext });
     }
 
     // пользователи (только owner)
