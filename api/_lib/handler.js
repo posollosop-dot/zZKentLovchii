@@ -112,14 +112,58 @@ if (fs.existsSync(STATE_PATH)) {
   catch { state = seedState(); save(); }
 } else { state = seedState(); save(); }
 // мягкая миграция: дополнить отсутствующие поля сида, не трогая данные
-(function migrate() {
+function migrateState() {
   const s = seedState();
   for (const k of Object.keys(s)) if (!(k in state)) state[k] = s[k];
   for (const k of Object.keys(s.settings)) if (!(k in state.settings)) state.settings[k] = s.settings[k];
   if (!Array.isArray(state.users) || !state.users.length) state.users = s.users;
   // только владелец: старые готовые аккаунты больше не нужны
   state.users = state.users.filter(u => !['admin@lovchii.ru', 'manager@lovchii.ru', 'editor@lovchii.ru'].includes(String(u.email || '').toLowerCase()));
-})();
+}
+migrateState();
+
+/* ---------------- постоянное хранение в Redis (Vercel KV / Upstash) ----------------
+   Если заданы KV_REST_API_URL+TOKEN (или UPSTASH_*), состояние хранится в Redis:
+   релизы/новости/видео/настройки, добавленные в кабинете, видны всем посетителям
+   и не теряются между serverless-инстансами. Без переменных — прежний режим (файл /tmp). */
+const REDIS_URL = process.env.KV_REST_API_URL || process.env.UPSTASH_REDIS_REST_URL || '';
+const REDIS_TOKEN = process.env.KV_REST_API_TOKEN || process.env.UPSTASH_REDIS_REST_TOKEN || '';
+const REDIS_KEY = 'lovchii:state:v1';
+const redisOn = !!(REDIS_URL && REDIS_TOKEN);
+let redisLoaded = false;
+let redisInitPromise = null;
+async function redisCmd(args) {
+  const res = await fetch(REDIS_URL, {
+    method: 'POST',
+    headers: { Authorization: 'Bearer ' + REDIS_TOKEN, 'Content-Type': 'application/json' },
+    body: JSON.stringify(args),
+  });
+  const j = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error('redis ' + res.status + ': ' + (j.error || ''));
+  return j.result;
+}
+function ensureRedisLoaded() {
+  if (!redisOn) return Promise.resolve(false);
+  if (!redisInitPromise) {
+    redisInitPromise = (async () => {
+      try {
+        const raw = await redisCmd(['GET', REDIS_KEY]);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (parsed && parsed.settings && Array.isArray(parsed.users)) { state = parsed; migrateState(); }
+        }
+        redisLoaded = true;
+        if (!raw) await redisCmd(['SET', REDIS_KEY, JSON.stringify(state)]);
+        return true;
+      } catch (e) {
+        console.error('redis load failed', e);
+        redisInitPromise = null;
+        return false;
+      }
+    })();
+  }
+  return redisInitPromise;
+}
 
 function save() {
   clearTimeout(saveTimer);
@@ -129,6 +173,9 @@ function save() {
       fs.writeFileSync(tmp, JSON.stringify(state, null, 2));
       fs.renameSync(tmp, STATE_PATH);
     } catch (e) { /* /tmp недоступен — состояние живёт в памяти (как на Vercel без БД) */ }
+    if (redisOn && redisLoaded) {
+      redisCmd(['SET', REDIS_KEY, JSON.stringify(state)]).catch(e => console.error('redis save failed', e));
+    }
   }, 30);
 }
 function audit(user, action, details) {
@@ -598,7 +645,7 @@ function serveStatic(req, res, pathname) {
 async function handleRequest(req, res) {
   const url = new URL(req.url, 'http://localhost');
   try {
-    if (url.pathname.startsWith('/api/')) await api(req, res, url);
+    if (url.pathname.startsWith('/api/')) { await ensureRedisLoaded(); await api(req, res, url); }
     else serveStatic(req, res, url.pathname);
   } catch (e) {
     console.error(e);

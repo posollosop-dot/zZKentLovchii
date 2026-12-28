@@ -54,7 +54,12 @@
   };
   let siteCache = null;
   RR.getSite = (force) => {
-    if (!siteCache || force) siteCache = RR.api('/api/site').then(d => { RR.state = d; return d; });
+    if (!siteCache || force) siteCache = RR.api('/api/site').then(d => { RR.state = d; return d; }).catch(e => {
+      // API временно недоступно — показываем встроенный снимок (музыка/галерея/новости не пустеют)
+      if (!RR.state && window.LOV_SEED) { RR.state = window.LOV_SEED; return window.LOV_SEED; }
+      siteCache = null;
+      throw e;
+    });
     return siteCache;
   };
   RR.refreshSite = () => RR.getSite(true);
