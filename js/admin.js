@@ -412,18 +412,41 @@
       title: n.id ? 'Новость' : 'Новая новость', id: n.id, kind: 'news',
       html: '<div class="f-grid">' +
         field('Заголовок *', 'en-title', n.title, { full: true }) +
+        uploadZone('en-img', n.imageUrl) +
+        field('Текст (абзацы через пустую строку)', 'en-body', n.body, { ta: true, full: true }) +
+        '</div>' +
+        '<details class="adv-details"><summary>Дополнительно: тег, дата, лид</summary>' +
+        '<div class="f-grid">' +
         field('Тег', 'en-tag', n.tag, { ph: 'Релиз / Концерт / Объявление' }) +
         field('Дата (ГГГГ-ММ-ДД)', 'en-date', (n.date || '').slice(0, 10)) +
         field('Лид (коротко)', 'en-lead', n.lead, { full: true }) +
-        uploadZone('en-img', n.imageUrl) +
-        field('URL изображения', 'en-img-url', n.imageUrl, { full: true }) +
-        field('Текст (абзацы через пустую строку)', 'en-body', n.body, { ta: true, full: true }) +
-        '</div>',
+        field('URL изображения (если не загружаете файл)', 'en-img-url', n.imageUrl, { full: true }) +
+        '</div></details>',
       wire: win => wireUpload(win, 'en-img', 'en-img-url'),
       collect: win => {
         const v = id => $(id, win.bodyEl).value.trim();
         return { title: v('#en-title'), tag: v('#en-tag'), date: v('#en-date'), lead: v('#en-lead'), imageUrl: v('#en-img-url'), body: v('#en-body') };
       },
+    });
+  }
+
+  function cleanFileTitle(name) {
+    return String(name || '').replace(/\.[^.]+$/, '').replace(/^\d{10,}[-_ ]+/, '')
+      .replace(/_+/g, ' ').replace(/\s*-\s*/g, ' - ').replace(/\s+/g, ' ').trim();
+  }
+  function probeDuration(file) {
+    return new Promise(resolve => {
+      try {
+        const a = new Audio();
+        const u = URL.createObjectURL(file);
+        let settled = false;
+        const done = v => { if (settled) return; settled = true; try { URL.revokeObjectURL(u); } catch (e) { /* ignore */ } resolve(v); };
+        a.preload = 'metadata';
+        a.onloadedmetadata = () => { const d = a.duration; done(isFinite(d) && d > 0 ? Math.floor(d / 60) + ':' + String(Math.floor(d % 60)).padStart(2, '0') : ''); };
+        a.onerror = () => done('');
+        a.src = u;
+        setTimeout(() => done(''), 8000);
+      } catch (e) { resolve(''); }
     });
   }
 
@@ -434,32 +457,40 @@
     editorModal({
       title: r.id ? 'Релиз' : 'Новый релиз', id: r.id, kind: 'releases',
       html: '<div class="f-grid">' +
-        field('Название *', 'er-title', r.title, { full: true }) +
+        field('Название релиза', 'er-title', r.title, { full: true, hint: 'Обычно как название трека. При загрузке файла заполнится само.' }) +
         selectField('Тип', 'er-type', [['single', 'Сингл'], ['ep', 'EP'], ['album', 'Альбом'], ['collab', 'Совместная работа']], r.type || 'single') +
-        field('Дата релиза', 'er-date', (r.date || '').slice(0, 10), { ph: 'ГГГГ-ММ-ДД — только если подтверждена' }) +
-        field('Feat / совместная работа', 'er-feat', r.feat) +
         '<div class="f-field"><label class="f-check" style="margin-top:24px"><input type="checkbox" id="er-new"' + (r.isNew ? ' checked' : '') + '><span>Метка «Новинка»</span></label></div>' +
         uploadZone('er-cover', r.coverUrl) +
-        field('URL обложки', 'er-cover-url', r.coverUrl, { full: true }) +
+        '</div>' +
+        '<details class="adv-details"><summary>Дополнительно: дата, feat, описание, ссылки на платформы</summary>' +
+        '<div class="f-grid">' +
+        field('Дата релиза', 'er-date', (r.date || '').slice(0, 10), { ph: 'ГГГГ-ММ-ДД — только если подтверждена' }) +
+        field('Feat / совместная работа', 'er-feat', r.feat) +
+        field('URL обложки (если не загружаете файл)', 'er-cover-url', r.coverUrl, { full: true }) +
         field('Описание', 'er-desc', r.desc, { ta: true, full: true }) +
         field('Яндекс Музыка (ссылка)', 'er-p-yandex', plats.yandex, { full: true }) +
         field('VK Музыка', 'er-p-vk', plats.vkMusic, { full: true }) +
         field('Apple Music', 'er-p-apple', plats.apple, { full: true }) +
         field('Spotify', 'er-p-spotify', plats.spotify, { full: true }) +
         field('YouTube Music', 'er-p-ytm', plats.youtubeMusic, { full: true }) +
-        '</div><div class="h-sec">Треки (аудио — URL файла на сайте)</div><div id="er-tracks"></div>' +
-        '<button class="btn ghost sm" id="er-track-add" type="button">+ Трек</button>',
+        '</div></details>' +
+        '<div class="h-sec">Треки</div><div id="er-tracks"></div>' +
+        '<button class="btn ghost sm" id="er-track-add" type="button">+ Трек</button>' +
+        '<p class="muted small" style="margin-top:8px">Нажмите «Загрузить аудиофайл» — название и длительность подставятся автоматически.</p>',
       wire(win) {
         const wrap = $('#er-tracks', win.bodyEl);
         const addRow = t => {
           const d = document.createElement('div');
           d.className = 'f-grid er-track-row'; d.style.marginBottom = '10px';
+          let fileHint = 'MP3 / M4A / WAV';
+          if (t.audioUrl) { try { fileHint = decodeURIComponent(String(t.audioUrl).split('/').pop()); } catch (e) { fileHint = 'файл выбран'; } }
           d.innerHTML =
-            '<div class="f-field"><label class="f-label">Название трека</label><input class="f-input er-t-title" value="' + esc(t.title || '') + '"></div>' +
-            '<div class="f-field"><label class="f-label">Длительность</label><input class="f-input er-t-dur" value="' + esc(t.duration || '') + '" placeholder="3:04"></div>' +
-            '<div class="f-field full"><label class="f-label">URL аудиофайла</label><input class="f-input er-t-url" value="' + esc(t.audioUrl || '') + '" placeholder="/assets/audio/track.m4a"></div>' +
-            '<div class="f-field full"><label class="btn ghost sm" style="cursor:pointer;display:inline-flex">Загрузить аудиофайл<input type="file" class="er-t-file" accept="audio/*,.m4a,.mp3,.wav,.ogg" hidden></label> <span class="muted small">или вставьте ссылку выше</span></div>' +
-            '<div class="f-field full"><button class="btn danger sm er-track-del" type="button">Убрать трек</button></div>';
+            '<div class="f-field full"><label class="f-label">Название трека</label><input class="f-input er-t-title" value="' + esc(t.title || '') + '" placeholder="Заполнится из имени файла"></div>' +
+            '<input type="hidden" class="er-t-url" value="' + esc(t.audioUrl || '') + '">' +
+            '<input type="hidden" class="er-t-dur" value="' + esc(t.duration || '') + '">' +
+            '<div class="f-field full"><label class="btn ghost sm" style="cursor:pointer;display:inline-flex">Загрузить аудиофайл<input type="file" class="er-t-file" accept="audio/*,.m4a,.mp3,.wav,.ogg" hidden></label> ' +
+            '<span class="muted small er-t-fileinfo">' + esc(fileHint) + '</span> ' +
+            '<button class="btn danger sm er-track-del" type="button">Убрать</button></div>';
           wrap.appendChild(d);
           $('.er-track-del', d).addEventListener('click', () => d.remove());
           $('.er-t-file', d).addEventListener('change', async e => {
@@ -467,6 +498,14 @@
             try {
               const url = await uploadMedia(file, 'tracks');
               $('.er-t-url', d).value = url;
+              const titleInput = $('.er-t-title', d);
+              if (!titleInput.value.trim()) titleInput.value = cleanFileTitle(file.name);
+              const dur = await probeDuration(file);
+              if (dur) $('.er-t-dur', d).value = dur;
+              const relTitle = $('#er-title', win.bodyEl);
+              if (relTitle && !relTitle.value.trim()) relTitle.value = titleInput.value.trim();
+              const info = $('.er-t-fileinfo', d);
+              if (info) info.textContent = file.name + (dur ? ' · ' + dur : '');
               RR.toast('Аудио загружено: ' + file.name);
             } catch (err) { RR.toast(err.message || 'Ошибка загрузки', true); }
           });
@@ -477,13 +516,14 @@
       },
       collect(win) {
         const v = id => $(id, win.bodyEl).value.trim();
+        const tracks = $$('.er-track-row', win.bodyEl).map(row => ({
+          title: $('.er-t-title', row).value.trim(), duration: $('.er-t-dur', row).value.trim(), audioUrl: $('.er-t-url', row).value.trim(),
+        })).filter(x => x.title || x.audioUrl);
         return {
-          title: v('#er-title'), type: $('#er-type', win.bodyEl).value, date: v('#er-date'), feat: v('#er-feat'),
+          title: v('#er-title') || (tracks[0] && tracks[0].title) || '', type: $('#er-type', win.bodyEl).value, date: v('#er-date'), feat: v('#er-feat'),
           isNew: $('#er-new', win.bodyEl).checked, coverUrl: v('#er-cover-url'), desc: v('#er-desc'),
           platforms: { yandex: v('#er-p-yandex'), vkMusic: v('#er-p-vk'), apple: v('#er-p-apple'), spotify: v('#er-p-spotify'), youtubeMusic: v('#er-p-ytm') },
-          tracks: $$('.er-track-row', win.bodyEl).map(row => ({
-            title: $('.er-t-title', row).value.trim(), duration: $('.er-t-dur', row).value.trim(), audioUrl: $('.er-t-url', row).value.trim(),
-          })).filter(x => x.title || x.audioUrl),
+          tracks,
         };
       },
     });
@@ -494,16 +534,19 @@
     editorModal({
       title: v.id ? 'Видео' : 'Новое видео', id: v.id, kind: 'videos',
       html: '<div class="f-grid">' +
-        field('Название *', 'ev-title', v.title, { full: true }) +
+        field('Название', 'ev-title', v.title, { full: true, hint: 'При загрузке файла заполнится само.' }) +
         selectField('Тип', 'ev-kind', [['clip', 'Клип'], ['live', 'Live'], ['backstage', 'Backstage'], ['short', 'Короткое (вертикальное)'], ['interview', 'Интервью'], ['other', 'Видео']], v.kind || 'clip') +
-        field('Дата', 'ev-date', (v.date || '').slice(0, 10)) +
         field('YouTube ID', 'ev-yt', v.youtubeId, { ph: 'dQw4w9WgXcQ', hint: 'ID из адреса youtube.com/watch?v=…' }) +
         field('Или URL видеофайла', 'ev-file', v.fileUrl, { full: true }) +
-        '<div class="f-field full"><label class="btn ghost sm" style="cursor:pointer;display:inline-flex">Загрузить видеофайл<input type="file" id="ev-file-upload" accept="video/*,.mp4,.webm" hidden></label> <span class="muted small">MP4/WebM — или вставьте ссылку выше. Большие видео лучше разместить отдельно и дать ссылку.</span></div>' +
+        '<div class="f-field full"><label class="btn ghost sm" style="cursor:pointer;display:inline-flex">Загрузить видеофайл<input type="file" id="ev-file-upload" accept="video/*,.mp4,.webm" hidden></label> <span class="muted small">MP4/WebM — или вставьте ссылку выше.</span></div>' +
         uploadZone('ev-poster', v.posterUrl) +
-        field('URL постера', 'ev-poster-url', v.posterUrl, { full: true }) +
+        '</div>' +
+        '<details class="adv-details"><summary>Дополнительно: дата, постер по ссылке, описание</summary>' +
+        '<div class="f-grid">' +
+        field('Дата', 'ev-date', (v.date || '').slice(0, 10)) +
+        field('URL постера (если не загружаете файл)', 'ev-poster-url', v.posterUrl, { full: true }) +
         field('Описание', 'ev-desc', v.desc, { ta: true, full: true }) +
-        '</div>',
+        '</div></details>',
       wire(win) {
         wireUpload(win, 'ev-poster', 'ev-poster-url');
         const inp = $('#ev-file-upload', win.bodyEl);
@@ -512,6 +555,8 @@
           try {
             const url = await uploadMedia(file, 'videos');
             const f = $('#ev-file', win.bodyEl); if (f) f.value = url;
+            const tInput = $('#ev-title', win.bodyEl);
+            if (tInput && !tInput.value.trim()) tInput.value = cleanFileTitle(file.name);
             RR.toast('Видео загружено: ' + file.name);
           } catch (err) { RR.toast(err.message || 'Ошибка загрузки', true); }
         });

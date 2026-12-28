@@ -238,6 +238,10 @@ main{flex:1}
 .badge.outline{background:transparent; border:1px solid var(--line-red); color:#ffb3a8}
 
 /* ---------- формы ---------- */
+.adv-details{margin:14px 0 4px}
+.adv-details summary{cursor:pointer;color:var(--muted);font-weight:700;font-size:12px;letter-spacing:.08em;text-transform:uppercase;padding:8px 2px}
+.adv-details summary:hover{color:var(--txt)}
+.adv-details .f-grid{margin-top:10px}
 .f-grid{display:grid; grid-template-columns:1fr 1fr; gap:12px}
 .f-field{display:flex; flex-direction:column; gap:6px}
 .f-field.full{grid-column:1/-1}
